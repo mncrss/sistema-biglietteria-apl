@@ -1,4 +1,5 @@
 import threading
+import uuid
 
 _users = {
     "admin": {"password": "1234", "role": "organizzatore"},
@@ -21,12 +22,12 @@ def handle_request(request):
             with _lock:
                 new_id = len(_events) + 1
                 event = {
-                    "id": new_id,
+                    "event_id": new_id,
                     "name": request["name"],
                     "location": request["location"],
                     "date": request["date"],
-                    "price": request["price"],
-                    "seats_available": request["seats"],
+                    "price": float(request["price"]),
+                    "seats_available": int(request["seats"]),
                     "seats_sold": 0,
                     "revenue": 0.0,
                 }
@@ -41,6 +42,24 @@ def handle_request(request):
                         for e in _events
                     ]
             return {"status": "ok", "report": report}
+        case "buy_ticket":
+            event_id = request["event_id"]
+            category = request["category"]
+            with _lock:    
+                for e in _events:
+                    if e["event_id"] != event_id:
+                        continue
+                    if e["seats_available"] <= 0:
+                        return {"status": "error", "message": "Posti esauriti"}
+                    if category not in _discount: 
+                        return {"status": "error", "message": "Categoria non valida"}
+                    final_price = round(e["price"] * _discount[category], 2)
+                    e["seats_available"] -= 1
+                    e["seats_sold"] += 1
+                    e["revenue"] += final_price
+                    code = uuid.uuid4().hex[:8].upper()
+                    return {"status": "ok", "ticket_code": code, "final_price": final_price}
+            return {"status": "error", "message": "Evento non trovato"}
         case _:
             return {"status": "error", "message": "Azione sconosciuta"}
 

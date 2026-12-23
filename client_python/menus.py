@@ -1,6 +1,9 @@
 from network import send_request
 from datetime import datetime
+from simulation import simulate_purchases
 import pandas as pd
+
+CATEGORIES = {"1": "Standard", "2": "Studente", "3": "Senior"}
 
 def ask_text(testo):
     while True:
@@ -30,7 +33,7 @@ def ask_positive(testo, tipo):
         print("Inserisci un numero positivo.")
 
 def create_event():
-    print("\n INSERIMENTO NUOVO EVENTO")
+    print("\nINSERIMENTO NUOVO EVENTO")
     event = {
         "name": ask_text("Nome: "),
         "location": ask_text("Luogo: "),
@@ -40,21 +43,22 @@ def create_event():
     }
     resp = send_request({"action":"create_event", **event})
     if resp.get("status") == "ok":
-        print(f"Evento {resp['id']} inserito con successo")
+        print(f"Evento {resp['event_id']} inserito con successo")
     else:
         print("Errore: ", resp.get("message", "Inserimento fallito."))
 
-def show_events():
-    resp = send_request({"action": "list_events", "query": ""})
+def show_events(query=""):
+    resp = send_request({"action": "list_events", "query": query})
     if resp.get("status") != "ok":
         print("Errore: ", resp.get("message"))
-        return
+        return False
     events = resp.get("events", [])
     if not events:
         print("Nessun evento presente.")
-        return
+        return False
     for e in events:
-        print(f"[{e['id']}] {e['name']} ({e['date']}) - €{e['price']} | Disponibili: {e['seats_available']} | Venduti: {e['seats_sold']}")
+        print(f"[{e['event_id']}] {e['name']} ({e['date']}) - €{e['price']:.2f} | Disponibili: {e['seats_available']} | Venduti: {e['seats_sold']}")
+    return True
 
 def show_report():
     resp = send_request({"action": "sales_report"})
@@ -74,6 +78,27 @@ def show_report():
     print(table.to_string(index=False, float_format="%.2f"))
     print(f"\nTotale biglietti: {table['Venduti'].sum()}")
     print(f"Incasso totale: {table['Incasso'].sum():.2f} euro")
+
+def ask_category():
+    while True:
+        choice = input("Categoria (1 Standard, 2 Studente, 3 Senior): ").strip()
+        if choice in CATEGORIES:
+            return CATEGORIES[choice]
+        print("Scelta non valida.")
+        
+def buy_ticket():
+    print("\nACQUISTO BIGLIETTO")
+    if not show_events():
+        return
+    resp = send_request({
+        "action":"buy_ticket",
+        "event_id": ask_positive("ID evento: ", int), 
+        "category": ask_category(), 
+    })
+    if resp.get("status") == "ok":
+         print(f"Biglietto {resp['ticket_code']} - prezzo {resp['final_price']:.2f} euro")
+    else:
+        print("Errore:", resp.get("message", "Acquisto non riusctio"))
 
 def menu_organizzatore() -> None:
     while True:
@@ -107,24 +132,14 @@ def menu_cliente():
 
         match scelta:
             case "1":
-                query = input("Cerca per nome: ").strip()
-                resp = send_request({"action": "list_events", "query": query})
-
+                show_events(input("Cerca per nome: ").strip())
             case "2":
-                event_id = input("ID evento: ").strip()
-                category = input("Categoria (Standard / Studente / Senior): ").strip()
-                resp = send_request({
-                    "action": "buy_ticket",
-                    "event_id": event_id,
-                    "category": category,
-                })
-
+                buy_ticket()
             case "3":
-                event_id = input("ID evento su cui testare: ").strip()
-                n_threads = input("Quanti acquisti simultanei? ").strip()
-
+                event_id = ask_positive("ID evento su cui testare: ", int)
+                n_threads = ask_positive("Quanti acquisti simultanei? (es. 10): ", int)
+                simulate_purchases(event_id, n_threads)
             case "0":
                 break
-
             case _:
                 print("Scelta non valida, riprova.")
