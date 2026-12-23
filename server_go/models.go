@@ -18,6 +18,8 @@ type Response struct {
 	Status  string `json:"status"`
 	Role    string `json:"role,omitempty"`
 	Message string `json:"message,omitempty"`
+	EventID int64   `json:"event_id,omitempty"`
+	Events  []Event `json:"events,omitempty"`
 }
 
 type Event struct {

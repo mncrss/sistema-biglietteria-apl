@@ -5,7 +5,7 @@ from mock_server import handle_request
 
 HOST = "127.0.0.1"
 PORT = 8080
-USE_MOCK = False
+USE_MOCK = True
 
 def send_request(request):
     if USE_MOCK:
