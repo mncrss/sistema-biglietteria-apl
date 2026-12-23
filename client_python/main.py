@@ -1,3 +1,4 @@
+from getpass import getpass
 from network import send_request
 from menus import menu_organizzatore, menu_cliente
 
@@ -11,7 +12,7 @@ def main():
         match scelta:
             case "1":
                 username = input("Username: ").strip()
-                password = input("Password: ").strip()
+                password = getpass("Password: ")
                 resp = send_request({
                     "action":"login",
                     "username":username,
