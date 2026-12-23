@@ -6,12 +6,14 @@ import (
 )
 
 func main() {
-	srv := &Server{
-		users: map[string]User{
-			"admin":  {Password: "1234", Role: "organizzatore"},
-			"monica": {Password: "1234", Role: "cliente"},
-		},
+	db, err := initDB("biglietteria.db")
+	if err != nil {
+		fmt.Println("Errore inizializzazione DB:", err)
+		return
 	}
+	defer db.Close()
+
+	srv := &Server{db: db}
 
 	ln, err := net.Listen("tcp", "127.0.0.1:8080")
 	if err != nil {
