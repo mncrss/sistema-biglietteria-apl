@@ -5,6 +5,7 @@ type Request struct {
 	Username string  `json:"username"`
 	Password string  `json:"password"`
 	Name     string  `json:"name"`
+	Location string  `json:"location"`
 	Date     string  `json:"date"`
 	Price    float64 `json:"price"`
 	Seats    int     `json:"seats"`
@@ -15,8 +16,24 @@ type Request struct {
 
 type Response struct {
 	Status  string `json:"status"`
-	Role    string `json:"role"`
-	Message string `json:"message"`
+	Role    string `json:"role,omitempty"`
+	Message string `json:"message,omitempty"`
+}
+
+type Event struct {
+	EventID        int     `json:"event_id"`
+	Name           string  `json:"name"`
+	Location       string  `json:"location"`
+	Date           string  `json:"date"`
+	Price          float64 `json:"price"`
+	SeatsAvailable int     `json:"seats_available"`
+	SeatsSold      int     `json:"seats_sold"`
+}
+
+type ReportItem struct {
+	Name    string  `json:"name"`
+	Sold    int     `json:"sold"`
+	Revenue float64 `json:"revenue"`
 }
 
 type User struct {

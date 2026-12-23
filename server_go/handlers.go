@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -10,7 +11,7 @@ import (
 
 type Server struct {
 	mu    sync.Mutex
-	users map[string]User
+	db *sql.DB
 }
 
 func (s *Server) handleClient(conn net.Conn) {
@@ -32,12 +33,21 @@ func (s *Server) handleClient(conn net.Conn) {
 
 	switch req.Action {
 	case "login":
-		u, ok := s.users[req.Username]
-		if !ok || u.Password != req.Password {
+		var password, role string
+		err := s.db.QueryRow(
+			"SELECT password, role FROM users WHERE username = ?",
+			req.Username,
+		).Scan(&password, &role)
+
+		if err == sql.ErrNoRows || (err == nil && password != req.Password) {
 			s.sendResponse(conn, Response{Status: "error", Message: "Credenziali errate"})
 			return
 		}
-		s.sendResponse(conn, Response{Status: "ok", Role: u.Role})
+		if err != nil {
+			s.sendResponse(conn, Response{Status: "error", Message: "Errore database"})
+			return
+		}
+		s.sendResponse(conn, Response{Status: "ok", Role: role})
 	default:
 		s.sendResponse(conn, Response{Status: "error", Message: "Azione non ancora implementata"})
 	}
