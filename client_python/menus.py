@@ -2,8 +2,10 @@ from network import send_request
 from datetime import datetime
 from simulation import simulate_purchases
 import pandas as pd
+import matplotlib.pyplot as plt
 
 CATEGORIES = {"1": "Standard", "2": "Studente", "3": "Senior"}
+CSV_FILE = "report_vendite.csv"
 
 def ask_text(testo):
     while True:
@@ -78,6 +80,28 @@ def show_report():
     print(table.to_string(index=False, float_format="%.2f"))
     print(f"\nTotale biglietti: {table['Venduti'].sum()}")
     print(f"Incasso totale: {table['Incasso'].sum():.2f} euro")
+
+    if table["Venduti"].sum() > 0:
+        top = table.loc[table["Venduti"].idxmax()]
+        print(f"Evento più venduto: {top['Evento']} ({top['Venduti']} biglietti)")
+
+    if input("\nEsportare il report in CSV? (s/n): ").strip().lower() == "s":
+        try:
+            table.to_csv(CSV_FILE, index=False, sep=";", decimal=",", float_format="%.2f", encoding="utf-8-sig")
+            print("Report salvato in", CSV_FILE)
+        except OSError as error:
+            print("Impossibile salvare il file:", error)
+
+    scelta = input("\nVuoi visualizzare il grafico dell'incasso? (s/n): ").strip().lower()
+    if scelta == "s":
+        plt.figure(figsize=(8, 5))
+        colori = ["deeppink", "aquamarine", "darkcyan", "palegreen", "lightsalmon", "mediumorchid"]
+        plt.bar(table["Evento"], table["Incasso"], color = colori[:len(table)])
+        plt.title("Incasso per evento")
+        plt.xlabel("Evento")
+        plt.ylabel("Incasso")
+        plt.tight_layout()
+        plt.show()
 
 def ask_category():
     while True:
