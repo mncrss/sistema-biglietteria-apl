@@ -51,7 +51,9 @@ func (s *Server) handleClient(conn net.Conn) {
 	case "create_event":
 		s.handleCreateEvent(conn, req)
 	case "list_events":
-		s.handleListEvents(conn)
+		s.handleListEvents(conn,req)
+	case "buy_ticket":
+		s.handleBuyTicket(conn, req)
 	default:
 		s.sendResponse(conn, Response{Status: "error", Message: "Azione non ancora implementata"})
 	}
@@ -80,9 +82,10 @@ func (s *Server) handleCreateEvent(conn net.Conn, req Request) {
 	})
 }
 
-func (s *Server) handleListEvents(conn net.Conn) {
+func (s *Server) handleListEvents(conn net.Conn, req Request) {
 	rows, err := s.db.Query(
-		"SELECT id, name, location, date, price, seats_available, seats_sold FROM events ORDER BY id",
+		"SELECT id, name, location, date, price, seats_available, seats_sold FROM events WHERE name LIKE ? ORDER BY id",
+		"%"+req.Query+"%",
 	)
 	if err != nil {
 		s.sendResponse(conn, Response{Status: "error", Message: "Errore lettura eventi"})
@@ -93,17 +96,73 @@ func (s *Server) handleListEvents(conn net.Conn) {
 	events := []Event{}
 	for rows.Next() {
 		var e Event
-		err = rows.Scan(&e.EventID, &e.Name, &e.Location, &e.Date, &e.Price, &e.SeatsAvailable, &e.SeatsSold)
-		if err != nil {
+		if err := rows.Scan(&e.EventID, &e.Name, &e.Location, &e.Date, &e.Price, &e.SeatsAvailable, &e.SeatsSold); err != nil {
 			s.sendResponse(conn, Response{Status: "error", Message: "Errore lettura dati evento"})
 			return
 		}
 		events = append(events, e)
 	}
 
+	s.sendResponse(conn, Response{Status: "ok", Events: events})
+}
+
+func (s *Server) handleBuyTicket(conn net.Conn, req Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	var price float64
+	var seatsAvailable int
+	err := s.db.QueryRow("SELECT price, seats_available FROM events WHERE id = ?", req.EventID).Scan(&price, &seatsAvailable)
+	if err != nil {
+		s.sendResponse(conn, Response{Status: "error", Message: "Evento non trovato"})
+		return
+	}
+	if seatsAvailable <= 0 {
+		s.sendResponse(conn, Response{Status: "error", Message: "Posti esauriti"})
+		return
+	}
+
+	var discount float64
+	switch req.Category {
+	case "Standard":
+		discount = 1.0
+	case "Studente":
+		discount = 0.8
+	case "Senior":
+		discount = 0.7
+	default:
+		s.sendResponse(conn, Response{Status: "error", Message: "Categoria non valida"})
+		return
+	}
+	finalPrice := price * discount
+
+	_, err = s.db.Exec(
+		"UPDATE events SET seats_available = seats_available - 1, seats_sold = seats_sold + 1, revenue = revenue + ? WHERE id = ?",
+		finalPrice, req.EventID,
+	)
+	if err != nil {
+		s.sendResponse(conn, Response{Status: "error", Message: "Errore aggiornamento evento"})
+		return
+	}
+
+	var count int
+	s.db.QueryRow("SELECT COUNT(*) FROM tickets").Scan(&count)
+	code := fmt.Sprintf("TKT-%d-%d", req.EventID, count+1)
+
+	_, err = s.db.Exec(
+		"INSERT INTO tickets (code, event_id, category, final_price) VALUES (?, ?, ?, ?)",
+		code, req.EventID, req.Category, finalPrice,
+	)
+	if err != nil {
+		s.sendResponse(conn, Response{Status: "error", Message: "Errore salvataggio biglietto"})
+		return
+	}
+
 	s.sendResponse(conn, Response{
-		Status: "ok",
-		Events: events,
+		Status:     "ok",
+		Message:    "Biglietto acquistato",
+		TicketCode: code,
+		FinalPrice: finalPrice,
 	})
 }
 

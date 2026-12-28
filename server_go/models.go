@@ -20,6 +20,8 @@ type Response struct {
 	Message string `json:"message,omitempty"`
 	EventID int64   `json:"event_id,omitempty"`
 	Events  []Event `json:"events,omitempty"`
+	TicketCode string  `json:"ticket_code,omitempty"`
+	FinalPrice float64 `json:"final_price,omitempty"`
 }
 
 type Event struct {
