@@ -54,6 +54,8 @@ func (s *Server) handleClient(conn net.Conn) {
 		s.handleListEvents(conn,req)
 	case "buy_ticket":
 		s.handleBuyTicket(conn, req)
+	case "sales_report":
+		s.handleSalesReport(conn)
 	default:
 		s.sendResponse(conn, Response{Status: "error", Message: "Azione non ancora implementata"})
 	}
@@ -164,6 +166,27 @@ func (s *Server) handleBuyTicket(conn net.Conn, req Request) {
 		TicketCode: code,
 		FinalPrice: finalPrice,
 	})
+}
+
+func (s *Server) handleSalesReport(conn net.Conn) {
+	rows, err := s.db.Query("SELECT name, seats_sold, revenue FROM events ORDER BY id")
+	if err != nil {
+		s.sendResponse(conn, Response{Status: "error", Message: "Errore generazione report"})
+		return
+	}
+	defer rows.Close()
+
+	report := []ReportItem{}
+	for rows.Next() {
+		var r ReportItem
+		if err := rows.Scan(&r.Name, &r.Sold, &r.Revenue); err != nil {
+			s.sendResponse(conn, Response{Status: "error", Message: "Errore lettura dati report"})
+			return
+		}
+		report = append(report, r)
+	}
+
+	s.sendResponse(conn, Response{Status: "ok", Report: report})
 }
 
 func (s *Server) sendResponse(conn net.Conn, resp Response) {
