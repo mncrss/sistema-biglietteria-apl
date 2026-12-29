@@ -124,7 +124,7 @@ def buy_ticket():
     else:
         print("Errore:", resp.get("message", "Acquisto non riusctio"))
 
-def menu_organizzatore() -> None:
+def menu_organizzatore():
     while True:
         print("\n--- MENU ORGANIZZATORE ---")
         print("1. Inserisci nuovo evento")
