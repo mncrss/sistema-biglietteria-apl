@@ -124,32 +124,21 @@ func (s *Server) handleBuyTicket(conn net.Conn, req Request) {
 		return
 	}
 
-	var discount float64
-	switch req.Category {
-	case "Standard":
-		discount = 1.0
-	case "Studente":
-		discount = 0.8
-	case "Senior":
-		discount = 0.7
-	default:
-		s.sendResponse(conn, Response{Status: "error", Message: "Categoria non valida"})
+	code, finalPrice, err := callPricingService(req.EventID, price, req.Category)
+	if err != nil {
+		s.sendResponse(conn, Response{Status: "error", Message: err.Error()})
 		return
 	}
-	finalPrice := price * discount
 
 	_, err = s.db.Exec(
 		"UPDATE events SET seats_available = seats_available - 1, seats_sold = seats_sold + 1, revenue = revenue + ? WHERE id = ?",
 		finalPrice, req.EventID,
 	)
+
 	if err != nil {
 		s.sendResponse(conn, Response{Status: "error", Message: "Errore aggiornamento evento"})
 		return
 	}
-
-	var count int
-	s.db.QueryRow("SELECT COUNT(*) FROM tickets").Scan(&count)
-	code := fmt.Sprintf("TKT-%d-%d", req.EventID, count+1)
 
 	_, err = s.db.Exec(
 		"INSERT INTO tickets (code, event_id, category, final_price) VALUES (?, ?, ?, ?)",
