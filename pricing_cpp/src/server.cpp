@@ -1,37 +1,23 @@
-#include "pricing.hpp"
-#include "ticket.hpp"
+#include "request_handler.hpp"
 
 #include <winsock2.h>
-
-#include <iomanip>
 #include <iostream>
-#include <sstream>
-#include <stdexcept>
 #include <string>
 
 constexpr int PORT = 9090;
 constexpr int BUFFER_SIZE = 1024;
 
-std::string handleRequest(const std::string& line) {
-    std::istringstream input(line);
-    int eventId = 0;
-    double prezzoBase = 0.0;
-    std::string categoria;
-
-    if (!(input >> eventId >> prezzoBase >> categoria)) {
-        return "Error: Formato richiesta non valido\n";
+static std::string readLine(SOCKET clientSocket) {
+    std::string line;
+    char buffer[BUFFER_SIZE];
+    while (line.find('\n') == std::string::npos && line.size() < 8192) {
+        int received = recv(clientSocket, buffer, BUFFER_SIZE, 0);
+        if (received <= 0) {
+            break;
+        }
+        line.append(buffer, static_cast<std::size_t>(received));
     }
-
-    try {
-        double prezzoFinale = calcolaPrezzo(categoria, prezzoBase);
-        std::string codice = generateTicketCode(eventId);
-
-        std::ostringstream output;
-        output << "OK " << codice << " " << std::fixed << std::setprecision(2) << prezzoFinale << '\n';
-        return output.str();
-    } catch (const std::exception& e) {
-        return std::string("Error ") + e.what() + '\n';
-    }
+    return line;
 }
 
 int main() {
@@ -50,7 +36,7 @@ int main() {
 
     sockaddr_in serverAddr{};
     serverAddr.sin_family = AF_INET;
-    serverAddr.sin_addr.s_addr = INADDR_ANY;
+    serverAddr.sin_addr.s_addr = inet_addr("127.0.0.1");
     serverAddr.sin_port = htons(PORT);
 
     if (bind(serverSocket, reinterpret_cast<sockaddr*>(&serverAddr), sizeof(serverAddr)) == SOCKET_ERROR) {
@@ -75,18 +61,13 @@ int main() {
             std::cerr << "Errore accept\n";
             continue;
         }
-
-        char buffer[BUFFER_SIZE]{};
-        int bytesReceived = recv(clientSocket, buffer, BUFFER_SIZE - 1, 0);
-        if (bytesReceived > 0) {
-            std::string request(buffer, static_cast<std::size_t>(bytesReceived));
-            std::string response = handleRequest(request);
+        std::string request = readLine(clientSocket);
+        if (!request.empty()) {
+            std::string response = handleRequest(request) + "\n";
             send(clientSocket, response.c_str(), static_cast<int>(response.size()), 0);
         }
-
         closesocket(clientSocket);
     }
-
     closesocket(serverSocket);
     WSACleanup();
     return 0;

@@ -8,28 +8,32 @@
 using json = nlohmann::json;
 
 std::string handleRequest(const std::string& jsonLine) {
+    try {
+        json request = json::parse(jsonLine);
 
-    json request = json::parse(jsonLine);
+        if (request["action"] == "quote") {
+            int eventId = request.at("event_id");
+            std::string category = request.at("category");
+            double basePrice = request.at("prezzoBase");
 
-    if (request["action"] == "quote") {
+            double price = calcolaPrezzo(category, basePrice);
 
-        int eventId = request["event_id"];
-        std::string category = request["category"];
-        double basePrice = request["prezzoBase"];
-
-        double price = calcolaPrezzo(category, basePrice);
+            json response;
+            response["status"] = "ok";
+            response["final_price"] = price;
+            response["ticket_code"] = generateTicketCode(eventId);
+            return response.dump();
+        }
 
         json response;
-        response["status"] = "ok";
-        response["final_price"] = price;
-        response["ticket_code"] = generateTicketCode(eventId);
+        response["status"] = "error";
+        response["message"] = "Azione sconosciuta";
+        return response.dump();
 
+    } catch (const std::exception& e) {
+        json response;
+        response["status"] = "error";
+        response["message"] = e.what();
         return response.dump();
     }
-
-    json response;
-    response["status"] = "error";
-    response["message"] = "Azione sconosciuta";
-
-    return response.dump();
 }
