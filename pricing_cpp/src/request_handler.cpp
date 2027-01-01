@@ -7,33 +7,31 @@
 
 using json = nlohmann::json;
 
+static std::string errorResponse(const std::string& message) {
+    json response;
+    response["status"] = "error";
+    response["message"] = message;
+    return response.dump();
+}
+
 std::string handleRequest(const std::string& jsonLine) {
     try {
-        json request = json::parse(jsonLine);
-
-        if (request["action"] == "quote") {
-            int eventId = request.at("event_id");
-            std::string category = request.at("category");
-            double basePrice = request.at("prezzoBase");
-
-            double price = calcolaPrezzo(category, basePrice);
-
-            json response;
-            response["status"] = "ok";
-            response["final_price"] = price;
-            response["ticket_code"] = generateTicketCode(eventId);
-            return response.dump();
+        const json request = json::parse(jsonLine);
+        if (request.at("action") != "quote") {
+            return errorResponse("Azione sconosciuta");
         }
 
-        json response;
-        response["status"] = "error";
-        response["message"] = "Azione sconosciuta";
-        return response.dump();
+        const int eventId = request.at("event_id").get<int>();
+        const double price = calcolaPrezzo(request.at("category").get<std::string>(), request.at("prezzoBase").get<double>());
 
-    } catch (const std::exception& e) {
         json response;
-        response["status"] = "error";
-        response["message"] = e.what();
+        response["status"] = "ok";
+        response["final_price"] = price;
+        response["ticket_code"] = generateTicketCode(eventId);
         return response.dump();
+    } catch (const json::exception&) {
+        return errorResponse("Richiesta non valida");
+    } catch (const std::invalid_argument& error) {
+        return errorResponse(error.what());
     }
 }
