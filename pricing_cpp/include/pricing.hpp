@@ -24,4 +24,4 @@ class SeniorDiscount : public DiscountStrategy{
 };
 
 std::unique_ptr<DiscountStrategy> makeStrategy(const std::string& categoria);
-double calcolaPrezzo(const std::string& categoria, double prezzoBase);
+double calcolaPrezzo(const std::string& categoria, double prezzoBase, int postiVenduti, int postiTotali);

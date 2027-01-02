@@ -53,7 +53,11 @@ def handle_request(request):
                         return {"status": "error", "message": "Posti esauriti"}
                     if category not in _discount: 
                         return {"status": "error", "message": "Categoria non valida"}
-                    final_price = round(e["price"] * _discount[category], 2)
+                    price = e["price"] * _discount[category]
+                    total = e["seats_available"] + e["seats_sold"]
+                    if e["seats_sold"] * 100 >= total * 80:
+                        price *= 1.2
+                    final_price = round(price, 2)
                     e["seats_available"] -= 1
                     e["seats_sold"] += 1
                     e["revenue"] += final_price

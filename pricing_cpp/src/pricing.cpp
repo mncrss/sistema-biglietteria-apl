@@ -27,13 +27,20 @@ std::unique_ptr<DiscountStrategy> makeStrategy(const std::string& categoria) {
     return nullptr;
 }
 
-double calcolaPrezzo(const std::string& categoria, double prezzoBase) {
+double calcolaPrezzo(const std::string& categoria, double prezzoBase, int postiVenduti, int postiTotali) {
     if (prezzoBase <= 0) {
         throw std::invalid_argument("Prezzo non valido");
+    }
+    if (postiTotali <= 0 || postiVenduti < 0 || postiVenduti > postiTotali) {
+    throw std::invalid_argument("Numero di posti non valido");
     }
     auto strategy = makeStrategy(categoria);
     if (!strategy) {
         throw std::invalid_argument("Categoria non valida");
     }
-    return std::round(strategy->apply(prezzoBase) * 100.0) / 100.0;
-}
+    double prezzo = strategy->apply(prezzoBase);
+    if (postiVenduti * 100LL >= postiTotali * 80LL) {
+        prezzo *= 1.2;
+    }
+    return std::round(prezzo * 100.0) / 100.0;
+    }

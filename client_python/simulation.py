@@ -25,4 +25,4 @@ def simulate_purchases(event_id, n_threads):
     print(f"Tempo totale: {tempo_tot * 1000:.2f} ms (media: {(tempo_tot * 1000) / n_threads:.2f} ms/richiesta)")
     errors = Counter(r.get("message", "Errore sconosciuto") for r in results if r.get("status") != "ok")
     for message, count in errors.items():
-        print(f" {message}: {count}")
+        print(f"{message}: {count}")

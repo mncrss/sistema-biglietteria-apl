@@ -22,7 +22,7 @@ std::string handleRequest(const std::string& jsonLine) {
         }
 
         const int eventId = request.at("event_id").get<int>();
-        const double price = calcolaPrezzo(request.at("category").get<std::string>(), request.at("prezzoBase").get<double>());
+        const double price = calcolaPrezzo(request.at("category").get<std::string>(), request.at("prezzoBase").get<double>(), request.at("seats_sold").get<int>(), request.at("seats_total").get<int>());
 
         json response;
         response["status"] = "ok";
